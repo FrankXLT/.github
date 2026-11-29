@@ -1,0 +1,38 @@
+name: CI Verification
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --no-cache-dir pyyaml
+
+      - name: Run Python unit tests
+        run: python3 -B -m unittest discover -s tests -v
+
+      - name: Check starter SVG generator parity
+        run: node scripts/render_starter_banner.mjs --check

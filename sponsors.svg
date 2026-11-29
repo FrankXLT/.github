@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">FrankXLT Supporters Hall of Fame — Token Tip Jar</title>
+  <desc id="banner-desc">Starter appreciation banner listing five optional spare-time tiers (MAX-10, VERIFY-10, LOOP-5, SPARK-5, CTX-2) with zero paywalls or obligations.</desc>
+  <style>
+    :root {
+      --bg-canvas: #f6f8fa;
+      --bg-card: #ffffff;
+      --bg-pill: #ddf4ff;
+      --bg-price: #f6f8fa;
+      --border: #d0d7de;
+      --border-card: #d0d7de;
+      --text-primary: #1f2328;
+      --text-muted: #57606a;
+      --accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-canvas: #161b22;
+        --bg-card: #0d1117;
+        --bg-pill: #13233a;
+        --bg-price: #161b22;
+        --border: #30363d;
+        --border-card: #30363d;
+        --text-primary: #f0f6fc;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+      }
+    }
+    .canvas { fill: var(--bg-canvas); stroke: var(--border); stroke-width: 1.5; }
+    .divider { stroke: var(--border); stroke-width: 1; }
+    .eyebrow {
+      font: 700 11px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      letter-spacing: 0.08em;
+      fill: var(--accent);
+    }
+    .title {
+      font: 700 19px/1.25 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-primary);
+    }
+    .pill-bg { fill: var(--bg-pill); stroke: var(--border); stroke-width: 1; }
+    .pill-text {
+      font: 600 11px/1 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--accent);
+    }
+    .tier-card { fill: var(--bg-card); stroke: var(--border-card); stroke-width: 1.2; }
+    .tier-code {
+      font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      fill: var(--accent);
+    }
+    .price-bg { fill: var(--bg-price); stroke: var(--border); stroke-width: 1; }
+    .price-text {
+      font: 600 11px/1 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-primary);
+    }
+    .tier-label {
+      font: 500 13px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-muted);
+    }
+    .footer {
+      font: 500 11.5px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-muted);
+    }
+  </style>
+  <rect class="canvas" x="1" y="1" width="798" height="318" rx="14"/>
+  <text class="eyebrow" x="28" y="41">SUPPORTERS HALL OF FAME</text>
+  <rect class="pill-bg" x="456" y="25" width="316" height="24" rx="12"/>
+  <text class="pill-text" x="614" y="41" text-anchor="middle">Starter Wall · Waiting for First Public Backer</text>
+  <text class="title" x="28" y="72">Token Tip Jar · Zero Paywalls, Zero Obligations</text>
+  <line class="divider" x1="28" y1="92" x2="772" y2="92"/>
+  <g>
+    <rect class="tier-card" x="28" y="106" width="365" height="72" rx="10"/>
+    <text class="tier-code" x="42" y="133">MAX-10</text>
+    <rect class="price-bg" x="322" y="118" width="57" height="21" rx="10.5"/>
+    <text class="price-text" x="350.5" y="132" text-anchor="middle">$10/mo</text>
+    <text class="tier-label" x="42" y="159">Full-Context Backer</text>
+  </g>
+  <g>
+    <rect class="tier-card" x="407" y="106" width="365" height="72" rx="10"/>
+    <text class="tier-code" x="421" y="133">VERIFY-10</text>
+    <rect class="price-bg" x="662" y="118" width="96" height="21" rx="10.5"/>
+    <text class="price-text" x="710" y="132" text-anchor="middle">$10 one-time</text>
+    <text class="tier-label" x="421" y="159">Verification Pass</text>
+  </g>
+  <g>
+    <rect class="tier-card" x="28" y="192" width="238" height="72" rx="10"/>
+    <text class="tier-code" x="42" y="219">LOOP-5</text>
+    <rect class="price-bg" x="201.5" y="204" width="50.5" height="21" rx="10.5"/>
+    <text class="price-text" x="226.75" y="218" text-anchor="middle">$5/mo</text>
+    <text class="tier-label" x="42" y="245">Steady Loop</text>
+  </g>
+  <g>
+    <rect class="tier-card" x="281" y="192" width="238" height="72" rx="10"/>
+    <text class="tier-code" x="295" y="219">SPARK-5</text>
+    <rect class="price-bg" x="415.5" y="204" width="89.5" height="21" rx="10.5"/>
+    <text class="price-text" x="460.25" y="218" text-anchor="middle">$5 one-time</text>
+    <text class="tier-label" x="295" y="245">Prompt Spark</text>
+  </g>
+  <g>
+    <rect class="tier-card" x="534" y="192" width="238" height="72" rx="10"/>
+    <text class="tier-code" x="548" y="219">CTX-2</text>
+    <rect class="price-bg" x="707.5" y="204" width="50.5" height="21" rx="10.5"/>
+    <text class="price-text" x="732.75" y="218" text-anchor="middle">$2/mo</text>
+    <text class="tier-label" x="548" y="245">Context Sip</text>
+  </g>
+  <line class="divider" x1="28" y1="278" x2="772" y2="278"/>
+  <text class="footer" x="400" y="301" text-anchor="middle">Choose Public visibility on GitHub Sponsors (github.com/sponsors/FrankXLT) to appear here automatically.</text>
+</svg>

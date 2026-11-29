@@ -1,0 +1,16 @@
+# Dependencies and virtual environments
+node_modules/
+.venv/
+
+# Caches and Python bytecode
+.cache/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Environment secrets
+.env
+.env.*
+
+# OS metadata
+.DS_Store

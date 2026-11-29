@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "name": "frankxlt-dot-github",
+  "version": "1.0.0",
+  "description": "FrankXLT special GitHub profile, universal community defaults, and automated Supporters Hall of Fame",
+  "type": "module",
+  "scripts": {
+    "sponsors:starter": "node scripts/render_starter_banner.mjs",
+    "sponsors:starter:check": "node scripts/render_starter_banner.mjs --check",
+    "sponsors:sync": "sponsorkit --force"
+  },
+  "devDependencies": {
+    "sponsorkit": "^19.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

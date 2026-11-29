@@ -1,0 +1,209 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const VIEWBOX_WIDTH = 800;
+const VIEWBOX_HEIGHT = 320;
+
+export const STARTER_TIERS = Object.freeze([
+  Object.freeze({
+    code: "MAX-10",
+    price: "$10/mo",
+    label: "Full-Context Backer",
+    cadence: "recurring",
+  }),
+  Object.freeze({
+    code: "VERIFY-10",
+    price: "$10 one-time",
+    label: "Verification Pass",
+    cadence: "one-time",
+  }),
+  Object.freeze({
+    code: "LOOP-5",
+    price: "$5/mo",
+    label: "Steady Loop",
+    cadence: "recurring",
+  }),
+  Object.freeze({
+    code: "SPARK-5",
+    price: "$5 one-time",
+    label: "Prompt Spark",
+    cadence: "one-time",
+  }),
+  Object.freeze({
+    code: "CTX-2",
+    price: "$2/mo",
+    label: "Context Sip",
+    cadence: "recurring",
+  }),
+]);
+
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildStyles() {
+  return `<style>
+    :root {
+      --bg-canvas: #f6f8fa;
+      --bg-card: #ffffff;
+      --bg-pill: #ddf4ff;
+      --bg-price: #f6f8fa;
+      --border: #d0d7de;
+      --border-card: #d0d7de;
+      --text-primary: #1f2328;
+      --text-muted: #57606a;
+      --accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-canvas: #161b22;
+        --bg-card: #0d1117;
+        --bg-pill: #13233a;
+        --bg-price: #161b22;
+        --border: #30363d;
+        --border-card: #30363d;
+        --text-primary: #f0f6fc;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+      }
+    }
+    .canvas { fill: var(--bg-canvas); stroke: var(--border); stroke-width: 1.5; }
+    .divider { stroke: var(--border); stroke-width: 1; }
+    .eyebrow {
+      font: 700 11px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      letter-spacing: 0.08em;
+      fill: var(--accent);
+    }
+    .title {
+      font: 700 19px/1.25 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-primary);
+    }
+    .pill-bg { fill: var(--bg-pill); stroke: var(--border); stroke-width: 1; }
+    .pill-text {
+      font: 600 11px/1 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--accent);
+    }
+    .tier-card { fill: var(--bg-card); stroke: var(--border-card); stroke-width: 1.2; }
+    .tier-code {
+      font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      fill: var(--accent);
+    }
+    .price-bg { fill: var(--bg-price); stroke: var(--border); stroke-width: 1; }
+    .price-text {
+      font: 600 11px/1 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-primary);
+    }
+    .tier-label {
+      font: 500 13px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-muted);
+    }
+    .footer {
+      font: 500 11.5px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: var(--text-muted);
+    }
+  </style>`;
+}
+
+function renderTierCard(tier, x, y, width, height) {
+  const priceWidth = tier.price.length * 6.5 + 18;
+  const priceX = x + width - 14 - priceWidth;
+  const priceCenterX = priceX + priceWidth / 2;
+
+  return [
+    `  <g>`,
+    `    <rect class="tier-card" x="${x}" y="${y}" width="${width}" height="${height}" rx="10"/>`,
+    `    <text class="tier-code" x="${x + 14}" y="${y + 27}">${escapeXml(tier.code)}</text>`,
+    `    <rect class="price-bg" x="${priceX}" y="${y + 12}" width="${priceWidth}" height="21" rx="10.5"/>`,
+    `    <text class="price-text" x="${priceCenterX}" y="${y + 26}" text-anchor="middle">${escapeXml(tier.price)}</text>`,
+    `    <text class="tier-label" x="${x + 14}" y="${y + 53}">${escapeXml(tier.label)}</text>`,
+    `  </g>`,
+  ].join("\n");
+}
+
+function renderTierRows() {
+  const topRow = [
+    renderTierCard(STARTER_TIERS[0], 28, 106, 365, 72),
+    renderTierCard(STARTER_TIERS[1], 407, 106, 365, 72),
+  ];
+  const bottomRow = [
+    renderTierCard(STARTER_TIERS[2], 28, 192, 238, 72),
+    renderTierCard(STARTER_TIERS[3], 281, 192, 238, 72),
+    renderTierCard(STARTER_TIERS[4], 534, 192, 238, 72),
+  ];
+  return [...topRow, ...bottomRow].join("\n");
+}
+
+export function renderStarterBannerSvg() {
+  const title = "FrankXLT Supporters Hall of Fame — Token Tip Jar";
+  const description =
+    "Starter appreciation banner listing five optional spare-time tiers " +
+    "(MAX-10, VERIFY-10, LOOP-5, SPARK-5, CTX-2) with zero paywalls or obligations.";
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${VIEWBOX_WIDTH}" height="${VIEWBOX_HEIGHT}" viewBox="0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}" role="img" aria-labelledby="banner-title banner-desc">`,
+    `  <title id="banner-title">${escapeXml(title)}</title>`,
+    `  <desc id="banner-desc">${escapeXml(description)}</desc>`,
+    `  ${buildStyles()}`,
+    `  <rect class="canvas" x="1" y="1" width="798" height="318" rx="14"/>`,
+    `  <text class="eyebrow" x="28" y="41">SUPPORTERS HALL OF FAME</text>`,
+    `  <rect class="pill-bg" x="456" y="25" width="316" height="24" rx="12"/>`,
+    `  <text class="pill-text" x="614" y="41" text-anchor="middle">Starter Wall · Waiting for First Public Backer</text>`,
+    `  <text class="title" x="28" y="72">Token Tip Jar · Zero Paywalls, Zero Obligations</text>`,
+    `  <line class="divider" x1="28" y1="92" x2="772" y2="92"/>`,
+    renderTierRows(),
+    `  <line class="divider" x1="28" y1="278" x2="772" y2="278"/>`,
+    `  <text class="footer" x="400" y="301" text-anchor="middle">Choose Public visibility on GitHub Sponsors (github.com/sponsors/FrankXLT) to appear here automatically.</text>`,
+    `</svg>`,
+    "",
+  ].join("\n");
+}
+
+function runCli(args) {
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const outputPath = resolve(repoRoot, "sponsors.svg");
+  const expected = renderStarterBannerSvg();
+
+  if (args.includes("--check")) {
+    let current = "";
+    try {
+      current = readFileSync(outputPath, "utf8");
+    } catch {
+      console.error(`Missing ${outputPath}; run node scripts/render_starter_banner.mjs first.`);
+      process.exitCode = 1;
+      return;
+    }
+    if (current.includes('class="sponsorkit-link"')) {
+      if (
+        !current.trimStart().startsWith("<svg") ||
+        !current.includes('width="800"') ||
+        !expected.includes('width="800"')
+      ) {
+        console.error("Live SponsorKit wall or starter generator failed width=\"800\" / <svg validation.");
+        process.exitCode = 1;
+        return;
+      }
+      console.log("Live SponsorKit wall detected in sponsors.svg; starter generator verified cleanly.");
+      return;
+    }
+    if (current !== expected) {
+      console.error("sponsors.svg is out of date; run node scripts/render_starter_banner.mjs.");
+      process.exitCode = 1;
+      return;
+    }
+    console.log("sponsors.svg matches renderStarterBannerSvg() byte-for-byte.");
+    return;
+  }
+
+  writeFileSync(outputPath, expected, "utf8");
+  console.log(`Wrote ${outputPath} (${Buffer.byteLength(expected, "utf8")} bytes).`);
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  runCli(process.argv.slice(2));
+}

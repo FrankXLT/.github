@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Open Agentic Workbench Projects Hub
+    url: https://projects.oaworkbench.org/
+    about: Browse live documentation, interactive demos, and overviews for Open Agentic Workbench tools.
+  - name: Private Security Vulnerability Reporting
+    url: https://github.com/FrankXLT/.github/blob/main/SECURITY.md
+    about: Never disclose vulnerabilities, tokens, or private endpoints in public issues. Follow SECURITY.md to open a private Security Advisory.
+  - name: Token Tip Jar
+    url: https://github.com/sponsors/FrankXLT
+    about: Optional spare-time appreciation tip jar (SPARK-5, VERIFY-10, CTX-2, LOOP-5, MAX-10) with zero paywalls or obligations.

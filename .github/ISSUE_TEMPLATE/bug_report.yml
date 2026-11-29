@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report reproducible unexpected behavior or a broken contract.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy Reminder:** Never paste API tokens, `secrets.env` contents, passwords, private LAN IPs/hostnames, or private URLs in public issues.
+
+  - type: input
+    id: summary
+    attributes:
+      label: One-line summary
+      description: Provide a clear, one-line summary of the unexpected behavior or broken contract.
+      placeholder: e.g., Validation fails silently when optional flag is omitted
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide minimal, reproducible steps to trigger the issue.
+      placeholder: |
+        1. Configure '...'
+        2. Run '...'
+        3. Observe '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: Describe what you expected to happen and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment & sanitized logs
+      description: Share your OS, runtime version, viewport/browser (if applicable), and sanitized logs or error output.
+      placeholder: |
+        - OS:
+        - Runtime version:
+        - Viewport / Browser:
+        - Sanitized logs:
+    validations:
+      required: false

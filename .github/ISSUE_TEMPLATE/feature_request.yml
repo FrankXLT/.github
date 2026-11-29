@@ -1,0 +1,55 @@
+name: Feature or Cross-Repo Idea
+description: Propose a new capability, workflow improvement, or cross-repository idea.
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Goal & User Workflow
+      description: What problem does this solve, and how should it work?
+      placeholder: Describe the current friction, intended workflow, and desired outcome.
+    validations:
+      required: true
+
+  - type: input
+    id: target_scope
+    attributes:
+      label: Target Repository or Space
+      description: Specify the target repository or Open Agentic Workbench space, if applicable.
+      placeholder: e.g., repository name or Open Agentic Workbench space
+    validations:
+      required: false
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior & Acceptance Criteria
+      description: Outline the proposed behavior, constraints, and measurable acceptance criteria.
+      placeholder: |
+        - Proposed behavior:
+        - Acceptance criteria:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: supporter_badge
+    attributes:
+      label: Optional Token Tip Jar Supporter Badge
+      description: This field is completely optional and never affects triage priority.
+      options:
+        - CTX-2 ($2 monthly — Context Sip)
+        - LOOP-5 ($5 monthly — Steady Loop)
+        - MAX-10 ($10 monthly — Full-Context Backer)
+        - SPARK-5 ($5 one-time — Prompt Spark)
+        - VERIFY-10 ($10 one-time — Verification Pass)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: spare_time_ack
+    attributes:
+      label: Spare-Time Acknowledgment
+      options:
+        - label: I understand these repositories are maintained in spare time with zero paywalls, SLAs, or delivery obligations.
+          required: true
