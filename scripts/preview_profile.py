@@ -26,17 +26,36 @@ _INLINE_TOKEN_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*")
 _TABLE_SEP_RE = re.compile(r"^\|?(?:\s*:?-{3,}:?\s*\|)+\s*(?::?-{3,}:?\s*\|?)?$")
 _HEADING_RE = re.compile(r"^(#{1,3})\s+(.+)$")
 _BANNER_RE = re.compile(r'^<p\s+align=["\']center["\']\s*>.*</p>$')
+_SRCSET_DESC_RE = re.compile(r"^\d+(?:\.\d+)?[wx]$")
 
 
 def _safe_url(url: str) -> str | None:
     """Allow only safe http(s) URLs or local /sponsors.svg and /sponsors-dark.svg routes."""
     cleaned = url.strip()
+    if not cleaned or any(ch.isspace() for ch in cleaned):
+        return None
     if cleaned in SPONSORS_LIGHT_REWRITES or cleaned == "/sponsors.svg":
         return "/sponsors.svg"
     if cleaned in SPONSORS_DARK_REWRITES or cleaned == "/sponsors-dark.svg":
         return "/sponsors-dark.svg"
     parsed = urlsplit(cleaned)
     return cleaned if parsed.scheme.lower() in {"http", "https"} and parsed.netloc else None
+
+
+def _safe_srcset(srcset: str) -> str | None:
+    """Validate every comma-separated candidate in a <source srcset> attribute."""
+    items: list[str] = []
+    for raw in srcset.split(","):
+        parts = raw.strip().split()
+        if not parts or len(parts) > 2:
+            return None
+        safe = _safe_url(parts[0])
+        if safe is None:
+            return None
+        if len(parts) == 2 and not _SRCSET_DESC_RE.match(parts[1]):
+            return None
+        items.append(safe if len(parts) == 1 else f"{safe} {parts[1]}")
+    return ", ".join(items) if items else None
 
 
 class _BannerParser(HTMLParser):
@@ -57,10 +76,10 @@ class _BannerParser(HTMLParser):
             return
         if tag == "a" and self.href is None:
             self.href = _safe_url(amap.get("href", ""))
-            self.valid = self.href is not None
+            self.valid = self.valid and (self.href is not None)
             return
         if tag == "source":
-            srcset = _safe_url(amap.get("srcset", ""))
+            srcset = _safe_srcset(amap.get("srcset", ""))
             media = amap.get("media", "").strip()
             if srcset is None or not media:
                 self.valid = False
@@ -222,12 +241,12 @@ def markdown_to_html(md_text: str) -> tuple[str, str]:
 def _base_css() -> str:
     """Return responsive, theme-aware CSS compliant with modern web guidance."""
     return (
-        ':root{color-scheme:light dark;}'
-        ':root,:root[data-theme="white"]{color-scheme:light;--bg:#fff;--surface:#f6f8fa;--text:#1f2328;--muted:#59636e;--border:#d0d7de;--link:#0969da;--code-bg:#eff1f3;}'
+        ':root{color-scheme:light dark;--bg:#fff;--surface:#f6f8fa;--text:#1f2328;--muted:#59636e;--border:#d0d7de;--link:#0969da;--code-bg:#eff1f3;}'
+        ':root[data-theme="white"]{color-scheme:light;--bg:#fff;--surface:#f6f8fa;--text:#1f2328;--muted:#59636e;--border:#d0d7de;--link:#0969da;--code-bg:#eff1f3;}'
         ':root[data-theme="paper"]{color-scheme:light;--bg:#fbf8f1;--surface:#f2ede2;--text:#26231f;--muted:#615b52;--border:#ddd5c7;--link:#1c5fb8;--code-bg:#ebe4d6;}'
         ':root[data-theme="dark-paper"]{color-scheme:dark;--bg:#1c1b19;--surface:#252320;--text:#ece7df;--muted:#b0a99e;--border:#3a3630;--link:#79b8ff;--code-bg:#2d2a26;}'
         ':root[data-theme="dark"]{color-scheme:dark;--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}'
-        '@media(prefers-color-scheme:dark){:root:not([data-theme="white"]):not([data-theme="paper"]){--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}}'
+        '@media(prefers-color-scheme:dark){:root:not([data-theme="white"]):not([data-theme="paper"]){color-scheme:dark;--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}}'
         '*,*::before,*::after{box-sizing:border-box;}html,body{margin:0;padding:0;max-inline-size:100%;overflow-x:clip;}'
         'body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;}'
         'header{border-block-end:1px solid var(--border);background:var(--surface);}'

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from http.server import ThreadingHTTPServer
 import json
 import re
 import subprocess
 import sys
+import threading
 import unittest
+from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -17,7 +20,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from preview_profile import markdown_to_html, render_markdown_document  # noqa: E402
+from preview_profile import _PreviewHandler, markdown_to_html, render_markdown_document  # noqa: E402
 
 TIER_CODES = ("SPARK-5", "VERIFY-10", "CTX-2", "LOOP-5", "MAX-10")
 OAW_URLS = (
@@ -152,6 +155,37 @@ class RepoContractTests(unittest.TestCase):
             0,
             msg=f"render_starter_banner --check failed:\n{proc.stdout}\n{proc.stderr}",
         )
+
+        probe_js = (
+            "import { decorateLiveBannerSvg } from './scripts/render_starter_banner.mjs';\n"
+            "const sample = '<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"800\" height=\"240\" viewBox=\"0 0 800 240\">"
+            "<style>.sponsorkit-name{}</style><g class=\"sponsorkit-link\"/></svg>';\n"
+            "const light = decorateLiveBannerSvg(sample, 'light');\n"
+            "const dark = decorateLiveBannerSvg(sample, 'dark');\n"
+            "const idem = decorateLiveBannerSvg(dark, 'dark');\n"
+            "console.log(JSON.stringify({ light, dark, idem }));\n"
+        )
+        node_proc = subprocess.run(
+            ["node", "--input-type=module"],
+            input=probe_js,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        rendered = json.loads(node_proc.stdout)
+        for theme_key, bg_hex, stroke_hex in (
+            ("light", "#f6f8fa", "#d0d7de"),
+            ("dark", "#161b22", "#30363d"),
+        ):
+            svg_out = rendered[theme_key]
+            root = ET.fromstring(svg_out)
+            self.assertTrue(root.tag.endswith("svg"))
+            self.assertEqual(svg_out.count('class="sponsorkit-canvas"'), 1)
+            self.assertIn(f'fill="{bg_hex}"', svg_out)
+            self.assertIn(f'stroke="{stroke_hex}"', svg_out)
+            self.assertIn('width="798" height="238"', svg_out)
+        self.assertEqual(rendered["idem"], rendered["dark"])
 
     def test_funding_and_issue_template_config(self) -> None:
         funding = _load_yaml(".github/FUNDING.yml")
@@ -312,8 +346,12 @@ class RepoContractTests(unittest.TestCase):
             rendered = render_markdown_document(md_path, route)
             self.assertIn("<main>", rendered)
             self.assertIn('<meta name="color-scheme" content="light dark" />', rendered)
+            self.assertIn(":root{color-scheme:light dark;", rendered)
+            self.assertNotIn(':root,:root[data-theme="white"]{color-scheme:light;', rendered)
+            self.assertIn(':root:not([data-theme="white"]):not([data-theme="paper"]){color-scheme:dark;', rendered)
             self.assertIn('class="table-wrapper"', rendered)
             self.assertIn("<picture>", rendered)
+            self.assertIn('data-base-media="(prefers-color-scheme: dark)"', rendered)
             self.assertIn('srcset="/sponsors-dark.svg"', rendered)
             self.assertIn('src="/sponsors.svg"', rendered)
             self.assertNotRegex(rendered, r'(?:src|srcset)=["\']https?://raw\.githubusercontent\.com')
@@ -325,15 +363,49 @@ class RepoContractTests(unittest.TestCase):
         self.assertNotRegex(xss_body, r"(?i)src\s*=\s*['\"]?javascript:")
         self.assertNotRegex(xss_body, r"(?i)href\s*=\s*['\"]?javascript:")
 
-        _, bad_srcset = markdown_to_html(
+        malformed_cases = (
             '<p align="center"><picture><source media="(prefers-color-scheme: dark)" '
-            'srcset="javascript:alert(1)" /><img src="./sponsors.svg" alt="ok" /></picture></p>'
+            'srcset="javascript:alert(1)" /><img src="./sponsors.svg" alt="ok" /></picture></p>',
+            '<p align="center"><picture><source media="(prefers-color-scheme: dark)" '
+            'srcset="https://example.com/ok.svg 1x, data:image/svg+xml,<svg/> 2x" />'
+            '<img src="./sponsors.svg" alt="ok" /></picture></p>',
+            '<p align="center"><source media="(prefers-color-scheme: dark)" srcset="javascript:alert(1)" />'
+            '<a href="https://github.com/sponsors/FrankXLT"><img src="./sponsors.svg" alt="ok" /></a></p>',
         )
-        self.assertNotRegex(bad_srcset, r"(?i)<(?:picture|source|img)\b")
+        for raw_html in malformed_cases:
+            _, escaped_out = markdown_to_html(raw_html)
+            self.assertNotRegex(escaped_out, r"(?i)<(?:picture|source|img)\b")
 
         _, note_body = markdown_to_html('<p align="center">plain note</p>')
         self.assertIn("plain note", note_body)
         self.assertNotRegex(note_body, r"(?i)<img\b")
+
+        class _QuietPreviewHandler(_PreviewHandler):
+            def log_message(self, format: str, *args: object) -> None:
+                return None
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _QuietPreviewHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            for path, expected_ct, expected_token in (
+                ("/sponsors.svg", "image/svg+xml", "#f6f8fa"),
+                ("/sponsors-dark.svg", "image/svg+xml", "#161b22"),
+                ("/", "text/html", "/sponsors-dark.svg"),
+                ("/health", "application/json", '"status": "ok"'),
+            ):
+                with urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertIn(expected_ct, resp.headers.get("Content-Type", ""))
+                    if expected_ct == "image/svg+xml":
+                        self.assertIn("sandbox;", resp.headers.get("Content-Security-Policy", ""))
+                    body_text = resp.read().decode("utf-8")
+                    self.assertIn(expected_token, body_text)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 if __name__ == "__main__":
