@@ -38,6 +38,40 @@ export const STARTER_TIERS = Object.freeze([
   }),
 ]);
 
+export const THEME_PALETTES = Object.freeze({
+  light: Object.freeze({
+    bgCanvas: "#f6f8fa",
+    bgCard: "#ffffff",
+    bgPill: "#ddf4ff",
+    bgPrice: "#f6f8fa",
+    border: "#d0d7de",
+    borderCard: "#d0d7de",
+    textPrimary: "#1f2328",
+    textMuted: "#57606a",
+    accent: "#0969da",
+  }),
+  dark: Object.freeze({
+    bgCanvas: "#161b22",
+    bgCard: "#0d1117",
+    bgPill: "#13233a",
+    bgPrice: "#161b22",
+    border: "#30363d",
+    borderCard: "#30363d",
+    textPrimary: "#f0f6fc",
+    textMuted: "#9198a1",
+    accent: "#58a6ff",
+  }),
+});
+
+export const BANNER_TARGETS = Object.freeze([
+  Object.freeze({ filename: "sponsors.svg", theme: "light" }),
+  Object.freeze({ filename: "sponsors-dark.svg", theme: "dark" }),
+]);
+
+function resolvePalette(theme) {
+  return theme === "dark" ? THEME_PALETTES.dark : THEME_PALETTES.light;
+}
+
 function escapeXml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -47,31 +81,19 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
-function buildStyles() {
+function buildStyles(theme) {
+  const p = resolvePalette(theme);
   return `<style>
     :root {
-      --bg-canvas: #f6f8fa;
-      --bg-card: #ffffff;
-      --bg-pill: #ddf4ff;
-      --bg-price: #f6f8fa;
-      --border: #d0d7de;
-      --border-card: #d0d7de;
-      --text-primary: #1f2328;
-      --text-muted: #57606a;
-      --accent: #0969da;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-canvas: #161b22;
-        --bg-card: #0d1117;
-        --bg-pill: #13233a;
-        --bg-price: #161b22;
-        --border: #30363d;
-        --border-card: #30363d;
-        --text-primary: #f0f6fc;
-        --text-muted: #8b949e;
-        --accent: #58a6ff;
-      }
+      --bg-canvas: ${p.bgCanvas};
+      --bg-card: ${p.bgCard};
+      --bg-pill: ${p.bgPill};
+      --bg-price: ${p.bgPrice};
+      --border: ${p.border};
+      --border-card: ${p.borderCard};
+      --text-primary: ${p.textPrimary};
+      --text-muted: ${p.textMuted};
+      --accent: ${p.accent};
     }
     .canvas { fill: var(--bg-canvas); stroke: var(--border); stroke-width: 1.5; }
     .divider { stroke: var(--border); stroke-width: 1; }
@@ -139,7 +161,7 @@ function renderTierRows() {
   return [...topRow, ...bottomRow].join("\n");
 }
 
-export function renderStarterBannerSvg() {
+export function renderStarterBannerSvg(theme = "light") {
   const title = "FrankXLT Supporters Hall of Fame — Token Tip Jar";
   const description =
     "Starter appreciation banner listing five optional spare-time tiers " +
@@ -149,7 +171,7 @@ export function renderStarterBannerSvg() {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${VIEWBOX_WIDTH}" height="${VIEWBOX_HEIGHT}" viewBox="0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}" role="img" aria-labelledby="banner-title banner-desc">`,
     `  <title id="banner-title">${escapeXml(title)}</title>`,
     `  <desc id="banner-desc">${escapeXml(description)}</desc>`,
-    `  ${buildStyles()}`,
+    `  ${buildStyles(theme)}`,
     `  <rect class="canvas" x="1" y="1" width="798" height="318" rx="14"/>`,
     `  <text class="eyebrow" x="28" y="41">SUPPORTERS HALL OF FAME</text>`,
     `  <rect class="pill-bg" x="456" y="25" width="316" height="24" rx="12"/>`,
@@ -164,44 +186,59 @@ export function renderStarterBannerSvg() {
   ].join("\n");
 }
 
+export function decorateLiveBannerSvg(svg, theme = "light") {
+  if (!svg || svg.includes('class="sponsorkit-canvas"')) {
+    return svg;
+  }
+  const p = resolvePalette(theme);
+  const vbMatch = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+  const width = vbMatch ? Number(vbMatch[1]) : VIEWBOX_WIDTH;
+  const height = vbMatch ? Number(vbMatch[2]) : VIEWBOX_HEIGHT;
+  const frameRect = `<rect class="sponsorkit-canvas" x="1" y="1" width="${Math.max(10, width - 2)}" height="${Math.max(10, height - 2)}" rx="14" fill="${p.bgCanvas}" stroke="${p.border}" stroke-width="1.5"/>`;
+  return svg.replace("</style>", `</style>\n${frameRect}`);
+}
+
+function checkBannerTarget(repoRoot, { filename, theme }) {
+  const outputPath = resolve(repoRoot, filename);
+  const expected = renderStarterBannerSvg(theme);
+  let current = "";
+  try {
+    current = readFileSync(outputPath, "utf8");
+  } catch {
+    console.error(`Missing ${outputPath}; run node scripts/render_starter_banner.mjs first.`);
+    return false;
+  }
+  if (current.includes('class="sponsorkit-link"')) {
+    if (!current.trimStart().startsWith("<svg") || !current.includes('width="800"') || !expected.includes('width="800"')) {
+      console.error(`Live SponsorKit wall or starter generator in ${filename} failed width="800" / <svg validation.`);
+      return false;
+    }
+    console.log(`Live SponsorKit wall detected in ${filename}; starter generator verified cleanly.`);
+    return true;
+  }
+  if (current !== expected) {
+    console.error(`${filename} is out of date; run node scripts/render_starter_banner.mjs.`);
+    return false;
+  }
+  console.log(`${filename} matches renderStarterBannerSvg("${theme}") byte-for-byte.`);
+  return true;
+}
+
 function runCli(args) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const outputPath = resolve(repoRoot, "sponsors.svg");
-  const expected = renderStarterBannerSvg();
-
   if (args.includes("--check")) {
-    let current = "";
-    try {
-      current = readFileSync(outputPath, "utf8");
-    } catch {
-      console.error(`Missing ${outputPath}; run node scripts/render_starter_banner.mjs first.`);
+    const allOk = BANNER_TARGETS.every((target) => checkBannerTarget(repoRoot, target));
+    if (!allOk) {
       process.exitCode = 1;
-      return;
     }
-    if (current.includes('class="sponsorkit-link"')) {
-      if (
-        !current.trimStart().startsWith("<svg") ||
-        !current.includes('width="800"') ||
-        !expected.includes('width="800"')
-      ) {
-        console.error("Live SponsorKit wall or starter generator failed width=\"800\" / <svg validation.");
-        process.exitCode = 1;
-        return;
-      }
-      console.log("Live SponsorKit wall detected in sponsors.svg; starter generator verified cleanly.");
-      return;
-    }
-    if (current !== expected) {
-      console.error("sponsors.svg is out of date; run node scripts/render_starter_banner.mjs.");
-      process.exitCode = 1;
-      return;
-    }
-    console.log("sponsors.svg matches renderStarterBannerSvg() byte-for-byte.");
     return;
   }
-
-  writeFileSync(outputPath, expected, "utf8");
-  console.log(`Wrote ${outputPath} (${Buffer.byteLength(expected, "utf8")} bytes).`);
+  for (const { filename, theme } of BANNER_TARGETS) {
+    const outputPath = resolve(repoRoot, filename);
+    const svg = renderStarterBannerSvg(theme);
+    writeFileSync(outputPath, svg, "utf8");
+    console.log(`Wrote ${outputPath} (${Buffer.byteLength(svg, "utf8")} bytes).`);
+  }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

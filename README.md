@@ -16,7 +16,7 @@ Support is strictly optional—every project stays open with zero paywalls, zero
 
 ## Supporters Hall of Fame
 
-<p align="center"><a href="https://github.com/sponsors/FrankXLT"><img src="./sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></a></p>
+<p align="center"><a href="https://github.com/sponsors/FrankXLT"><picture><source media="(prefers-color-scheme: dark)" srcset="./sponsors-dark.svg" /><img src="./sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></picture></a></p>
 
 ## Copy-Ready Footer Snippet
 
@@ -27,7 +27,7 @@ Paste this snippet into any project `README.md` to link back to the Token Tip Ja
 
 All tools here are free and open—zero paywalls, zero delivery contracts. If this project saves you time, consider tipping via [GitHub Sponsors](https://github.com/sponsors/FrankXLT).
 
-<p align="center"><a href="https://github.com/sponsors/FrankXLT"><img src="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></a></p>
+<p align="center"><a href="https://github.com/sponsors/FrankXLT"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg" /><img src="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></picture></a></p>
 ```
 
 ## Repository Map

@@ -13,9 +13,13 @@ import re
 from urllib.parse import urlsplit
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-SPONSORS_REWRITES = {
+SPONSORS_LIGHT_REWRITES = {
     "https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg",
     "./sponsors.svg",
+}
+SPONSORS_DARK_REWRITES = {
+    "https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg",
+    "./sponsors-dark.svg",
 }
 _INLINE_CODE_RE = re.compile(r"(`[^`]+`)")
 _INLINE_TOKEN_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*")
@@ -25,30 +29,43 @@ _BANNER_RE = re.compile(r'^<p\s+align=["\']center["\']\s*>.*</p>$')
 
 
 def _safe_url(url: str) -> str | None:
-    """Allow only safe http(s) URLs or the local /sponsors.svg route."""
+    """Allow only safe http(s) URLs or local /sponsors.svg and /sponsors-dark.svg routes."""
     cleaned = url.strip()
-    if cleaned in SPONSORS_REWRITES or cleaned == "/sponsors.svg":
+    if cleaned in SPONSORS_LIGHT_REWRITES or cleaned == "/sponsors.svg":
         return "/sponsors.svg"
+    if cleaned in SPONSORS_DARK_REWRITES or cleaned == "/sponsors-dark.svg":
+        return "/sponsors-dark.svg"
     parsed = urlsplit(cleaned)
     return cleaned if parsed.scheme.lower() in {"http", "https"} and parsed.netloc else None
 
 
 class _BannerParser(HTMLParser):
-    """Strict parser for the centered sponsors.svg banner block."""
+    """Strict parser for the centered sponsors banner <picture>/<img> block."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.valid = True
         self.href: str | None = None
+        self.sources: list[dict[str, str]] = []
         self.img: dict[str, str] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         amap = {k.lower(): (v or "") for k, v in attrs}
         if tag == "p" and amap.get("align") == "center":
             return
+        if tag == "picture":
+            return
         if tag == "a" and self.href is None:
             self.href = _safe_url(amap.get("href", ""))
             self.valid = self.href is not None
+            return
+        if tag == "source":
+            srcset = _safe_url(amap.get("srcset", ""))
+            media = amap.get("media", "").strip()
+            if srcset is None or not media:
+                self.valid = False
+                return
+            self.sources.append({"media": media, "srcset": srcset})
             return
         if tag == "img" and self.img is None:
             src = _safe_url(amap.get("src", ""))
@@ -79,7 +96,17 @@ def _render_banner_block(line: str) -> str | None:
         f'<img src="{html.escape(parser.img["src"], quote=True)}" '
         f'alt="{html.escape(parser.img["alt"], quote=True)}"{w_attr} />'
     )
-    inner = f'<a href="{html.escape(parser.href, quote=True)}">{img}</a>' if parser.href else img
+    if parser.sources:
+        srcs = "".join(
+            f'<source media="{html.escape(s["media"], quote=True)}" '
+            f'data-base-media="{html.escape(s["media"], quote=True)}" '
+            f'srcset="{html.escape(s["srcset"], quote=True)}" />'
+            for s in parser.sources
+        )
+        media_el = f"<picture>{srcs}{img}</picture>"
+    else:
+        media_el = img
+    inner = f'<a href="{html.escape(parser.href, quote=True)}">{media_el}</a>' if parser.href else media_el
     return f'<div class="banner-frame">{inner}</div>'
 
 
@@ -195,10 +222,11 @@ def markdown_to_html(md_text: str) -> tuple[str, str]:
 def _base_css() -> str:
     """Return responsive, theme-aware CSS compliant with modern web guidance."""
     return (
-        ':root,:root[data-theme="white"]{--bg:#fff;--surface:#f6f8fa;--text:#1f2328;--muted:#59636e;--border:#d0d7de;--link:#0969da;--code-bg:#eff1f3;}'
-        ':root[data-theme="paper"]{--bg:#fbf8f1;--surface:#f2ede2;--text:#26231f;--muted:#615b52;--border:#ddd5c7;--link:#1c5fb8;--code-bg:#ebe4d6;}'
-        ':root[data-theme="dark-paper"]{--bg:#1c1b19;--surface:#252320;--text:#ece7df;--muted:#b0a99e;--border:#3a3630;--link:#79b8ff;--code-bg:#2d2a26;}'
-        ':root[data-theme="dark"]{--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}'
+        ':root{color-scheme:light dark;}'
+        ':root,:root[data-theme="white"]{color-scheme:light;--bg:#fff;--surface:#f6f8fa;--text:#1f2328;--muted:#59636e;--border:#d0d7de;--link:#0969da;--code-bg:#eff1f3;}'
+        ':root[data-theme="paper"]{color-scheme:light;--bg:#fbf8f1;--surface:#f2ede2;--text:#26231f;--muted:#615b52;--border:#ddd5c7;--link:#1c5fb8;--code-bg:#ebe4d6;}'
+        ':root[data-theme="dark-paper"]{color-scheme:dark;--bg:#1c1b19;--surface:#252320;--text:#ece7df;--muted:#b0a99e;--border:#3a3630;--link:#79b8ff;--code-bg:#2d2a26;}'
+        ':root[data-theme="dark"]{color-scheme:dark;--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}'
         '@media(prefers-color-scheme:dark){:root:not([data-theme="white"]):not([data-theme="paper"]){--bg:#0d1117;--surface:#161b22;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--link:#58a6ff;--code-bg:#1f242c;}}'
         '*,*::before,*::after{box-sizing:border-box;}html,body{margin:0;padding:0;max-inline-size:100%;overflow-x:clip;}'
         'body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;}'
@@ -220,25 +248,46 @@ def _base_css() -> str:
     )
 
 
+def _theme_sync_scripts() -> tuple[str, str]:
+    """Return early-head and post-DOM theme synchronization scripts."""
+    head_js = (
+        "(function(){try{var t=localStorage.getItem('theme');"
+        "if(['white','paper','dark-paper','dark'].indexOf(t)!==-1)"
+        "{document.documentElement.dataset.theme=t;}}catch(e){}})();"
+    )
+    body_js = (
+        "(function(){function sync(){var t=document.documentElement.dataset.theme||'';"
+        "var isDark=t==='dark'||t==='dark-paper';var isLight=t==='white'||t==='paper';"
+        "document.querySelectorAll('.banner-frame picture source[data-base-media]').forEach(function(s){"
+        "s.media=isDark?'all':(isLight?'not all':(s.dataset.baseMedia||'(prefers-color-scheme: dark)'));});}"
+        "sync();if(window.MutationObserver){new MutationObserver(sync).observe(document.documentElement,"
+        "{attributes:true,attributeFilter:['data-theme']});}"
+        "if(window.matchMedia){var mq=window.matchMedia('(prefers-color-scheme: dark)');"
+        "if(mq.addEventListener){mq.addEventListener('change',sync);}}})();"
+    )
+    return head_js, body_js
+
+
 def render_markdown_document(md_path: Path, active_route: str) -> str:
     """Render a repository Markdown file into a full responsive HTML5 document."""
     title, body_html = markdown_to_html(Path(md_path).read_text(encoding="utf-8"))
     home_cur = ' aria-current="page"' if active_route in {"/", "/index.html"} else ""
     readme_cur = ' aria-current="page"' if active_route == "/readme" else ""
-    theme_js = "(function(){try{var t=localStorage.getItem('theme');if(['white','paper','dark-paper','dark'].indexOf(t)!==-1){document.documentElement.dataset.theme=t;}}catch(e){}})();"
+    head_js, body_js = _theme_sync_scripts()
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1" />\n'
+        '<meta name="color-scheme" content="light dark" />\n'
         '<link rel="icon" href="data:," />\n'
-        f"<title>{html.escape(title)} — Preview</title>\n<script>{theme_js}</script>\n<style>{_base_css()}</style>\n</head>\n<body>\n"
+        f"<title>{html.escape(title)} — Preview</title>\n<script>{head_js}</script>\n<style>{_base_css()}</style>\n</head>\n<body>\n"
         f'<header><nav aria-label="Preview navigation"><a href="/"{home_cur}>Profile Overview (WF-01)</a>'
         f'<a href="/readme"{readme_cur}>Root Overview (WF-03)</a></nav></header>\n'
-        f"<main>\n{body_html}\n</main>\n</body>\n</html>\n"
+        f"<main>\n{body_html}\n</main>\n<script>{body_js}</script>\n</body>\n</html>\n"
     )
 
 
 class _PreviewHandler(BaseHTTPRequestHandler):
-    """Serve local Markdown previews, sponsors.svg, and health check."""
+    """Serve local Markdown previews, light/dark SVG banners, and health check."""
 
     def _send(
         self,
@@ -264,8 +313,8 @@ class _PreviewHandler(BaseHTTPRequestHandler):
             return self._send(204, "", b"")
         if route == "/health":
             return self._send(200, "application/json; charset=utf-8", b'{"status": "ok"}')
-        if route == "/sponsors.svg":
-            svg = ROOT_DIR / "sponsors.svg"
+        if route in {"/sponsors.svg", "/sponsors-dark.svg"}:
+            svg = ROOT_DIR / route.lstrip("/")
             if not svg.is_file():
                 return self._send(404, "text/plain; charset=utf-8", b"Not Found")
             csp = {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"}

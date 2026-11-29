@@ -76,6 +76,9 @@ class RepoContractTests(unittest.TestCase):
             "onSponsorsReady",
             "onSvgGenerated",
             "renderStarterBannerSvg",
+            "decorateLiveBannerSvg",
+            "renders:",
+            "name: 'sponsors-dark'",
         )
         for token in expected_tokens:
             self.assertIn(token, src)
@@ -102,32 +105,39 @@ class RepoContractTests(unittest.TestCase):
         self.assertIn("CTX-2", catch_alls[0])
 
     def test_sponsors_svg_structure(self) -> None:
-        svg_text = _read_text("sponsors.svg")
-        root = ET.fromstring(svg_text)
-        self.assertTrue(root.tag.endswith("svg"))
-        self.assertEqual(root.attrib.get("width"), "800")
+        expected_palettes = {
+            "sponsors.svg": ("#f6f8fa", "#ffffff", "#1f2328"),
+            "sponsors-dark.svg": ("#161b22", "#0d1117", "#f0f6fc"),
+        }
+        for filename, palette_tokens in expected_palettes.items():
+            svg_text = _read_text(filename)
+            root = ET.fromstring(svg_text)
+            self.assertTrue(root.tag.endswith("svg"), filename)
+            self.assertEqual(root.attrib.get("width"), "800", filename)
 
-        tags = [_local_tag(el.tag) for el in root.iter()]
-        self.assertNotIn("script", tags)
-        self.assertNotRegex(svg_text, r"url\(\s*['\"]?https?://")
+            tags = [_local_tag(el.tag) for el in root.iter()]
+            self.assertNotIn("script", tags)
+            self.assertNotRegex(svg_text, r"url\(\s*['\"]?https?://")
 
-        is_live_wall = 'class="sponsorkit-link"' in svg_text
-        for el in root.iter():
-            tag_name = _local_tag(el.tag)
-            for attr_name, attr_val in el.attrib.items():
-                if attr_name.endswith("href") or attr_name in {"src", "xlink:href"}:
-                    if tag_name == "image":
-                        self.assertNotRegex(attr_val, r"^https?://")
-                        if is_live_wall:
-                            self.assertTrue(attr_val.startswith("data:image/"))
+            is_live_wall = 'class="sponsorkit-link"' in svg_text
+            for el in root.iter():
+                tag_name = _local_tag(el.tag)
+                for attr_name, attr_val in el.attrib.items():
+                    if attr_name.endswith("href") or attr_name in {"src", "xlink:href"}:
+                        if tag_name == "image":
+                            self.assertNotRegex(attr_val, r"^https?://")
+                            if is_live_wall:
+                                self.assertTrue(attr_val.startswith("data:image/"))
 
-        if not is_live_wall:
-            self.assertIn("title", tags)
-            self.assertIn("desc", tags)
-            self.assertNotIn("image", tags)
-            full_text = "".join(root.itertext())
-            for code in TIER_CODES:
-                self.assertIn(code, full_text)
+            if not is_live_wall:
+                self.assertIn("title", tags)
+                self.assertIn("desc", tags)
+                self.assertNotIn("image", tags)
+                for token in palette_tokens:
+                    self.assertIn(token, svg_text, f"Missing palette token {token} in {filename}")
+                full_text = "".join(root.itertext())
+                for code in TIER_CODES:
+                    self.assertIn(code, full_text)
 
     def test_starter_banner_generator_check(self) -> None:
         proc = subprocess.run(
@@ -205,6 +215,7 @@ class RepoContractTests(unittest.TestCase):
             "${{ secrets.SPONSORS_TOKEN }}",
         )
         self.assertIn("::notice::", token_step.get("run", ""))
+        self.assertIn("sponsors-dark.svg", token_step.get("run", ""))
         self.assertIn("exit 0", token_step.get("run", ""))
 
         gen_steps = [
@@ -214,6 +225,10 @@ class RepoContractTests(unittest.TestCase):
             == "${{ secrets.SPONSORS_TOKEN }}"
         ]
         self.assertEqual(len(gen_steps), 1)
+
+        commit_step = steps[-1]
+        self.assertIn("sponsors.svg", commit_step.get("run", ""))
+        self.assertIn("sponsors-dark.svg", commit_step.get("run", ""))
 
         ci_wf = _load_yaml(".github/workflows/ci.yml")
         ci_runs = "\n".join(
@@ -240,7 +255,10 @@ class RepoContractTests(unittest.TestCase):
             self.assertIn(lic, text)
 
         self.assertIn("https://github.com/sponsors/FrankXLT", text)
-        self.assertIn("sponsors.svg", text)
+        self.assertIn("<picture>", text)
+        self.assertIn('media="(prefers-color-scheme: dark)"', text)
+        self.assertIn("https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg", text)
+        self.assertIn("https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg", text)
         self.assertIn('width="800"', text)
         self.assertNotRegex(text, r"(?i)<hr\b")
         self.assertNotRegex(text, r"(?m)^\s*---+\s*$")
@@ -250,7 +268,13 @@ class RepoContractTests(unittest.TestCase):
         for code in TIER_CODES:
             self.assertIn(code, readme)
         self.assertIn("## Supporters Hall of Fame", readme)
+        self.assertIn("<picture>", readme)
+        self.assertIn("./sponsors-dark.svg", readme)
         self.assertIn("./sponsors.svg", readme)
+        self.assertIn(
+            "https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg",
+            readme,
+        )
         self.assertIn(
             "https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg",
             readme,
@@ -268,7 +292,15 @@ class RepoContractTests(unittest.TestCase):
         self.assertIn("spare time", security.lower())
 
         workflows_doc = _read_text("docs/WORKFLOWS.md")
-        for token in ("workflow_delta=bootstrap", "WF-01", "WF-02", "WF-03", "Common Terms"):
+        for token in (
+            "workflow_delta=bootstrap",
+            "WF-01",
+            "WF-02",
+            "WF-03",
+            "Common Terms",
+            "sponsors-dark.svg",
+            "<picture>",
+        ):
             self.assertIn(token, workflows_doc)
 
     def test_preview_renderer_smoke(self) -> None:
@@ -279,16 +311,25 @@ class RepoContractTests(unittest.TestCase):
         for route, md_path in cases:
             rendered = render_markdown_document(md_path, route)
             self.assertIn("<main>", rendered)
+            self.assertIn('<meta name="color-scheme" content="light dark" />', rendered)
             self.assertIn('class="table-wrapper"', rendered)
-            self.assertIn("/sponsors.svg", rendered)
-            self.assertNotRegex(rendered, r'src=["\']https?://raw\.githubusercontent\.com')
+            self.assertIn("<picture>", rendered)
+            self.assertIn('srcset="/sponsors-dark.svg"', rendered)
+            self.assertIn('src="/sponsors.svg"', rendered)
+            self.assertNotRegex(rendered, r'(?:src|srcset)=["\']https?://raw\.githubusercontent\.com')
             if route == "/":
                 self.assertNotIn("raw.githubusercontent.com", rendered)
 
         _, xss_body = markdown_to_html('<p align="center"><img src="javascript:alert(1)"></p>')
-        self.assertNotRegex(xss_body, r"(?i)<(?:img|a)\b")
+        self.assertNotRegex(xss_body, r"(?i)<(?:img|a|picture|source)\b")
         self.assertNotRegex(xss_body, r"(?i)src\s*=\s*['\"]?javascript:")
         self.assertNotRegex(xss_body, r"(?i)href\s*=\s*['\"]?javascript:")
+
+        _, bad_srcset = markdown_to_html(
+            '<p align="center"><picture><source media="(prefers-color-scheme: dark)" '
+            'srcset="javascript:alert(1)" /><img src="./sponsors.svg" alt="ok" /></picture></p>'
+        )
+        self.assertNotRegex(bad_srcset, r"(?i)<(?:picture|source|img)\b")
 
         _, note_body = markdown_to_html('<p align="center">plain note</p>')
         self.assertIn("plain note", note_body)

@@ -1,5 +1,11 @@
 import { defineConfig, tierPresets } from 'sponsorkit'
-import { renderStarterBannerSvg } from './scripts/render_starter_banner.mjs'
+import {
+  THEME_PALETTES,
+  decorateLiveBannerSvg,
+  renderStarterBannerSvg,
+} from './scripts/render_starter_banner.mjs'
+
+type BannerTheme = 'light' | 'dark'
 
 function sanitizeSponsorUrl(rawUrl?: string): string | undefined {
   if (typeof rawUrl !== 'string') {
@@ -17,6 +23,25 @@ function sanitizeSponsorUrl(rawUrl?: string): string | undefined {
     return parsed.href.replace(/&/g, '&amp;')
   } catch {
     return undefined
+  }
+}
+
+function buildSvgInlineCss(theme: BannerTheme): string {
+  const palette = THEME_PALETTES[theme]
+  return `
+    text { fill: ${palette.textMuted}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .sponsorkit-tier-title { font-weight: 600; font-size: 18px; fill: ${palette.textPrimary}; }
+    .sponsorkit-name { fill: ${palette.textMuted}; font-size: 13px; }
+    .sponsorkit-link { cursor: pointer; }
+  `
+}
+
+function createBannerPostProcessor(theme: BannerTheme) {
+  return (svg: string): string => {
+    if (!svg || !svg.includes('class="sponsorkit-link"')) {
+      return renderStarterBannerSvg(theme)
+    }
+    return decorateLiveBannerSvg(svg, theme)
   }
 }
 
@@ -55,15 +80,7 @@ export default defineConfig({
       preset: tierPresets.xs,
     },
   ],
-  svgInlineCSS: `
-    text { fill: #57606a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .sponsorkit-tier-title { font-weight: 600; font-size: 18px; fill: #1f2328; }
-    .sponsorkit-name { fill: #57606a; font-size: 13px; }
-    @media (prefers-color-scheme: dark) {
-      text, .sponsorkit-name { fill: #8b949e; }
-      .sponsorkit-tier-title { fill: #f0f6fc; }
-    }
-  `,
+  svgInlineCSS: buildSvgInlineCss('light'),
   onSponsorsReady(sponsors) {
     for (const entry of sponsors) {
       if (!entry?.sponsor) {
@@ -74,10 +91,16 @@ export default defineConfig({
     }
     return sponsors
   },
-  onSvgGenerated(svg) {
-    if (!svg || !svg.includes('class="sponsorkit-link"')) {
-      return renderStarterBannerSvg()
-    }
-    return svg
-  },
+  renders: [
+    {
+      name: 'sponsors',
+      svgInlineCSS: buildSvgInlineCss('light'),
+      onSvgGenerated: createBannerPostProcessor('light'),
+    },
+    {
+      name: 'sponsors-dark',
+      svgInlineCSS: buildSvgInlineCss('dark'),
+      onSvgGenerated: createBannerPostProcessor('dark'),
+    },
+  ],
 })

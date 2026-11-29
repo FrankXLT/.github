@@ -25,7 +25,7 @@ jobs:
           SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
         run: |
           if [ -z "${SPONSORS_TOKEN}" ]; then
-            echo "::notice::SPONSORS_TOKEN secret is not configured yet. Preserving committed starter sponsors.svg and exiting cleanly."
+            echo "::notice::SPONSORS_TOKEN secret is not configured yet. Preserving committed starter sponsors.svg and sponsors-dark.svg and exiting cleanly."
             echo "has_token=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -41,21 +41,21 @@ jobs:
         if: steps.token_check.outputs.has_token == 'true'
         run: npm install --no-audit --no-fund --no-package-lock
 
-      - name: Generate Supporters Hall of Fame SVG
+      - name: Generate Supporters Hall of Fame SVGs
         if: steps.token_check.outputs.has_token == 'true'
         env:
           SPONSORKIT_GITHUB_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
         run: npx sponsorkit --force
 
-      - name: Commit updated sponsors.svg if changed
+      - name: Commit updated sponsors banners if changed
         if: steps.token_check.outputs.has_token == 'true'
         run: |
-          if git diff --quiet -- sponsors.svg; then
-            echo "No changes to sponsors.svg."
+          if git diff --quiet -- sponsors.svg sponsors-dark.svg; then
+            echo "No changes to sponsors.svg or sponsors-dark.svg."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sponsors.svg
+          git add sponsors.svg sponsors-dark.svg
           git commit -m "chore(sponsors): update supporters hall of fame"
           git push

@@ -8,9 +8,11 @@ This document defines the living workflows, community health defaults, and verif
 
 ## Common Terms Glossary
 
-- **Public Profile Overview** (`profile/README.md`): Organization/community landing page rendered on GitHub's profile tab. Introduces Frank's engineering focus, links the four Open Agentic Workbench (OAW) spaces, indexes flagship open-source tools, and displays the Token Tip Jar invitation and starter supporters banner.
+- **Public Profile Overview** (`profile/README.md`): Organization/community landing page rendered on GitHub's profile tab. Introduces Frank's engineering focus, links the four Open Agentic Workbench (OAW) spaces, indexes flagship open-source tools, and displays the Token Tip Jar invitation and theme-aware `<picture>` supporters banner.
 - **Universal Sponsor Button** (`.github/FUNDING.yml`): Org-wide funding configuration inherited by all `FrankXLT` repositories, surfacing GitHub Sponsors (`FrankXLT`) and the `#supporters-hall-of-fame` custom link in the repository Sponsor modal.
-- **Supporters Hall of Fame Banner** (`sponsors.svg` + `sponsorkit.config.ts`): SVG banner generated via Sponsorkit and embedded in `profile/README.md` and `README.md`. Includes an `onSvgGenerated` empty-state starter fallback in `sponsorkit.config.ts` so zero-sponsor runs still render a crisp 800px starter SVG, paired with `SPONSORS_TOKEN` missing-secret safety in CI so absent credentials never fail builds or overwrite `sponsors.svg`.
+- **Light and Dark Supporters Banners** (`sponsors.svg` + `sponsors-dark.svg` + `sponsorkit.config.ts`): Paired 800px vector graphics (default light `sponsors.svg` and deep-slate `sponsors-dark.svg`) generated deterministically by `scripts/render_starter_banner.mjs` in zero-sponsor fallback mode and by SponsorKit `renders` on live runs. Paired with `SPONSORS_TOKEN` missing-secret safety in CI so absent credentials never fail builds or overwrite either banner.
+- **Theme-Aware Picture Embed**: Standard HTML `<picture>` element pairing `<source media="(prefers-color-scheme: dark)" srcset="...sponsors-dark.svg" />` with an `<img>` fallback to `sponsors.svg` across `profile/README.md`, `README.md`, and the copy-ready footer snippet.
+- **Dark Preview Rendering**: Local preview server (`scripts/preview_profile.py`) serving `/sponsors-dark.svg` alongside `/sponsors.svg` and synchronizing `<picture>` media rules under `dark` / `dark-paper` themes so automated `390px`, `900px`, and `1440px` dark captures match GitHub dark theme behavior.
 - **Token Tip Jar Tiers**: Five optional sponsorship tiers supporting open-source maintenance and AI/compute token costs with zero paywalls or priority SLAs:
   - `SPARK-5` — $5 one-time
   - `VERIFY-10` — $10 one-time
@@ -25,7 +27,7 @@ This document defines the living workflows, community health defaults, and verif
 
 ### WF-01 — Public GitHub Profile Overview (390px, 900px, and 1440px)
 
-- **Trigger**: A visitor opens the `FrankXLT` GitHub profile or renders `profile/README.md` across mobile (`390x844`), tablet (`900x1000`), and desktop (`1440x900`) viewports.
+- **Trigger**: A visitor opens the `FrankXLT` GitHub profile or renders `profile/README.md` across mobile (`390x844`), tablet (`900x1000`), and desktop (`1440x900`) viewports in light or dark theme.
 - **Expected Behavior**:
   - Written in Frank's direct systems-engineering voice—active sentences, em-dashes, zero buzzwords.
   - Links directly to all four Open Agentic Workbench spaces:
@@ -37,7 +39,7 @@ This document defines the living workflows, community health defaults, and verif
     - `Antigravity Nexus` — `AGPL-3.0-or-later`
     - `Quiet User Interface Skills` — `Apache-2.0 AND MIT`
     - `Advanced Network Utilities` — `MIT`
-  - Displays the Token Tip Jar invitation directly above the crisp 800px starter `sponsors.svg` banner, with zero broken image icons or horizontal overflow across all three viewports.
+  - Displays the Token Tip Jar invitation directly above the theme-aware `<picture>` embed serving `sponsors-dark.svg` in dark mode and `sponsors.svg` in light mode at `800px` max width, with zero broken image icons or horizontal overflow across all three viewports.
 - **Mirroring Consideration**: GitHub renders `FrankXLT/.github/profile/README.md` on Organization profiles, whereas personal user accounts render `FrankXLT/FrankXLT/README.md`. Keep `profile/README.md` as the canonical template here and mirror it to `FrankXLT/FrankXLT/README.md` if targeting a personal profile landing page.
 
 ### WF-02 — Universal Sponsor Button, Default Issue Chooser & Community Guides
@@ -59,11 +61,11 @@ This document defines the living workflows, community health defaults, and verif
 
 - **Trigger**: GitHub Actions scheduled cron (`06:15 UTC` daily) or manual `workflow_dispatch` on `.github/workflows/sponsors.yml`.
 - **Expected Behavior**:
-  - Root `README.md` documents all 5 Token Tip Jar tiers (`SPARK-5`, `VERIFY-10`, `CTX-2`, `LOOP-5`, `MAX-10`), embeds the `#supporters-hall-of-fame` (`sponsors.svg`) banner, and provides a copy-ready footer snippet for sibling repositories.
+  - Root `README.md` documents all 5 Token Tip Jar tiers (`SPARK-5`, `VERIFY-10`, `CTX-2`, `LOOP-5`, `MAX-10`), embeds the theme-aware `#supporters-hall-of-fame` `<picture>` (`sponsors-dark.svg` / `sponsors.svg`), and provides a copy-ready `<picture>` footer snippet for sibling repositories.
   - `.github/workflows/sponsors.yml` inspects `secrets.SPONSORS_TOKEN` before running Sponsorkit:
-    - **When `SPONSORS_TOKEN` is absent**: logs a friendly notice explaining how to configure the secret, exits cleanly with status `0`, and preserves the existing `sponsors.svg` untouched.
-    - **When `SPONSORS_TOKEN` is present**: maps `SPONSORS_TOKEN` to `SPONSORKIT_GITHUB_TOKEN`, runs Sponsorkit using `sponsorkit.config.ts`, and commits `sponsors.svg` only when content changes.
-  - `sponsorkit.config.ts` sets `includePastSponsors: true`, `prorateOnetime: true`, `includePrivate: false`, and implements `onSvgGenerated` to emit the deterministic empty-state starter fallback SVG whenever no public sponsors exist yet.
+    - **When `SPONSORS_TOKEN` is absent**: logs a friendly notice explaining how to configure the secret, exits cleanly with status `0`, and preserves both `sponsors.svg` and `sponsors-dark.svg` untouched.
+    - **When `SPONSORS_TOKEN` is present**: maps `SPONSORS_TOKEN` to `SPONSORKIT_GITHUB_TOKEN`, runs Sponsorkit using `sponsorkit.config.ts` `renders`, and commits updated `sponsors.svg` / `sponsors-dark.svg` only when content changes.
+  - `sponsorkit.config.ts` sets `includePastSponsors: true`, `prorateOnetime: true`, `includePrivate: false`, sanitizes sponsor URLs in `onSponsorsReady`, and configures dual `renders` (`sponsors` and `sponsors-dark`) emitting light and deep-slate dark starter SVGs on zero public sponsors or framed live walls when public backers exist.
 
 ---
 
@@ -71,7 +73,7 @@ This document defines the living workflows, community health defaults, and verif
 
 1. **Automated Unit & Structural Checks**:
    - Run `python3 -B -m unittest discover -s tests -v` and confirm all checks pass with zero errors or skipped assertions.
-   - Verifies `.gitignore`, `FUNDING.yml`, `ISSUE_TEMPLATE` schemas (`blank_issues_enabled: false`, tier dropdowns, spare-time checkbox), workflow YAML secret-missing safety, `sponsorkit.config.ts` flags, `sponsors.svg` validity, and markdown links/content invariants.
-2. **3-Viewport Visual Geometry Verification**:
-   - Run `scripts/preview_profile.py` across `390x844` (mobile), `900x1000` (tablet), and `1440x900` (desktop) viewports.
-   - Confirm zero broken image icons (`sponsors.svg` renders cleanly at 800px max width), readable table layout, and zero horizontal clipping across all three viewports.
+   - Verifies `.gitignore`, `FUNDING.yml`, `ISSUE_TEMPLATE` schemas (`blank_issues_enabled: false`, tier dropdowns, spare-time checkbox), workflow YAML secret-missing safety, `sponsorkit.config.ts` dual-render flags, `sponsors.svg` + `sponsors-dark.svg` validity, `<picture>` embeds, and markdown links/content invariants.
+2. **3-Viewport Light & Dark Visual Geometry Verification**:
+   - Run `scripts/preview_profile.py` across `390x844` (mobile), `900x1000` (tablet), and `1440x900` (desktop) viewports in both `white` and `dark` themes.
+   - Confirm zero broken image icons (`sponsors.svg` in light mode and `sponsors-dark.svg` in dark mode render cleanly at 800px max width), readable table layout, and zero horizontal clipping across all three viewports.

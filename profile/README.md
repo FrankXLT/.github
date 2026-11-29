@@ -23,4 +23,4 @@ Everything I publish lives under the Open Agentic Workbench ecosystem—split ac
 
 All tools ship free in the open—zero paywalls, zero gated features, and zero delivery contracts. If my work saves you time or debugging cycles, consider dropping a tip in the [GitHub Sponsors Token Tip Jar](https://github.com/sponsors/FrankXLT).
 
-<p align="center"><a href="https://github.com/sponsors/FrankXLT"><img src="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></a></p>
+<p align="center"><a href="https://github.com/sponsors/FrankXLT"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors-dark.svg" /><img src="https://raw.githubusercontent.com/FrankXLT/.github/main/sponsors.svg" alt="FrankXLT Supporters Hall of Fame" width="800" /></picture></a></p>
